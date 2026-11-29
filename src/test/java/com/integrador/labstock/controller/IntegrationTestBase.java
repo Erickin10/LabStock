@@ -10,6 +10,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -19,9 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 //
 // @SpringBootTest        -> sobe a aplicacao inteira (controller + service + repository + banco)
 // @AutoConfigureMockMvc  -> cria o MockMvc, que "simula" requisicoes HTTP sem abrir porta
-// @ActiveProfiles("test")-> usa o application-test.properties (H2 em vez de PostgreSQL)
+// @ActiveProfiles("test") -> usa o application-test.properties (H2 em vez de PostgreSQL)
+// @WithMockUser          -> simula um usuario ja logado (com token) para os testes de CRUD;
+//                           as regras por role sao testadas no RoleAuthorizationTest
 // @Transactional         -> cada teste roda numa transacao que e DESFEITA no final,
 //                           entao um teste nunca atrapalha o outro (o banco volta ao vazio)
+@WithMockUser(roles = {"LAB", "TEACHER", "STUDENT"})
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
