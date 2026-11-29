@@ -4,6 +4,7 @@ import com.integrador.labstock.dto.request.LoginRequest;
 import com.integrador.labstock.dto.request.RegisterRequest;
 import com.integrador.labstock.dto.response.ApiResponse;
 import com.integrador.labstock.dto.response.LoginResponse;
+import com.integrador.labstock.service.LoginService;
 import com.integrador.labstock.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,9 @@ public class AuthController {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private LoginService loginService;
+
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<LoginResponse>> register (@Valid @RequestBody RegisterRequest request) {
         LoginResponse response = userService.register(request);
@@ -29,7 +33,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponse>> login (@Valid @RequestBody LoginRequest request) {
-        LoginResponse response = userService.login(request);
+        LoginResponse response = loginService.login(request);
         return ResponseEntity.ok(ApiResponse.success("Login realizado com sucesso", response));
     }
 }

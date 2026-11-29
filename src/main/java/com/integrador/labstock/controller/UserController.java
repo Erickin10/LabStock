@@ -8,6 +8,7 @@ import com.integrador.labstock.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -25,6 +26,13 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success("Usuários listados com sucesso", responses));
     }
 
+    // Qualquer usuario logado pode ver os professores (o aluno precisa escolher um ao pedir emprestimo)
+    @GetMapping("/teachers")
+    public ResponseEntity<ApiResponse<List<UserResponse>>> listTeachers () {
+        List<UserResponse> responses = userService.listTeachers();
+        return ResponseEntity.ok(ApiResponse.success("Professores listados com sucesso", responses));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<UserResponse>> findById (@PathVariable Long id) {
         UserResponse response = userService.findById(id);
@@ -37,6 +45,8 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success("Role atualizada com sucesso", response));
     }
 
+    // So o dono da conta altera o proprio perfil: o id da URL precisa ser o id de quem esta logado
+    @PreAuthorize("#id == authentication.principal.id")
     @PutMapping("/{id}/profile")
     public ResponseEntity<ApiResponse<UserResponse>> updateProfile (@PathVariable Long id, @Valid @RequestBody UpdateProfileRequest request) {
         UserResponse response = userService.updateProfile(id, request);

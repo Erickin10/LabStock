@@ -3,7 +3,6 @@ package com.integrador.labstock.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
-import com.integrador.labstock.dto.request.LoginRequest;
 import com.integrador.labstock.dto.request.RegisterRequest;
 import com.integrador.labstock.dto.request.UpdateProfileRequest;
 import com.integrador.labstock.dto.request.UpdateRoleRequest;
@@ -15,6 +14,7 @@ import com.integrador.labstock.exception.BusinessException;
 import com.integrador.labstock.exception.ResourceNotFoundException;
 import com.integrador.labstock.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -27,6 +27,9 @@ public class UserService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private static final Logger logger = LoggerFactory.getLogger(UserService.class);
 
@@ -44,7 +47,7 @@ public class UserService {
         User user = new User();
         user.setName(request.getName());
         user.setEmail(request.getEmail());
-        user.setPassword(request.getPassword());
+        user.setPassword(passwordEncoder.encode(request.getPassword())); // grava o hash BCrypt, nunca a senha pura
         user.setRole(Role.STUDENT); // cadastro sempre cria como STUDENT
 
         // Salva no banco
@@ -60,27 +63,15 @@ public class UserService {
         return response;
     }
 
-    public LoginResponse login (LoginRequest request) {
+    public List<UserResponse> listTeachers () {
 
-        User user = userRepository.findByEmailAndDeletedAtIsNull(request.getEmail())
-                .orElseThrow(() -> {
-                        logger.warn("Login recusado: email={} não encontrado", request.getEmail());
-                        return new BusinessException("Email ou senha inválidos");
-                });
+        List<User> teachers = userRepository.findByRoleAndDeletedAtIsNull(Role.TEACHER);
 
-        // Compara a senha
-        if (!user.getPassword().equals(request.getPassword())) {
-            logger.warn("Login recusado: senha invalida para email={}", request.getEmail());
-            throw new BusinessException("Email ou senha inválidos");
+        List<UserResponse> responses = new ArrayList<>();
+        for (User teacher : teachers) {
+            responses.add(toUserResponse(teacher));
         }
-
-        LoginResponse response = new LoginResponse();
-        response.setId(user.getId());
-        response.setName(user.getName());
-        response.setEmail(user.getEmail());
-        response.setRole(user.getRole().name());
-
-        return response;
+        return responses;
     }
 
     public List<UserResponse> listAll (String search) {
@@ -163,7 +154,7 @@ public class UserService {
         }
 
         if (request.getPassword() != null && !request.getPassword().isEmpty()) {
-            user.setPassword(request.getPassword());
+            user.setPassword(passwordEncoder.encode(request.getPassword()));
         }
 
         userRepository.save(user);
