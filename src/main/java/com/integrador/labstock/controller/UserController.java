@@ -8,6 +8,8 @@ import com.integrador.labstock.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -38,7 +40,20 @@ public class UserController {
     }
 
     @PutMapping("/{id}/profile")
-    public ResponseEntity<ApiResponse<UserResponse>> updateProfile (@PathVariable Long id, @Valid @RequestBody UpdateProfileRequest request) {
+    public ResponseEntity<ApiResponse<UserResponse>> updateProfile (@PathVariable Long id, @Valid @RequestBody UpdateProfileRequest request, Authentication authentication) {
+
+        // O SecurityConfig só exige estar logado. Aqui garantimos que cada um edita só o PRÓPRIO perfil
+        // (senão um aluno poderia trocar a senha do laboratorista). O LAB pode editar qualquer perfil.
+        boolean isLab = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_LAB"));
+
+        if (!isLab) {
+            UserResponse alvo = userService.findById(id);
+            if (!alvo.getEmail().equals(authentication.getName())) {
+                throw new AccessDeniedException("Você só pode editar o seu próprio perfil");
+            }
+        }
+
         UserResponse response = userService.updateProfile(id, request);
         return ResponseEntity.ok(ApiResponse.success("Perfil atualizado com sucesso", response));
     }
