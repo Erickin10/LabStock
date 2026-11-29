@@ -4,6 +4,7 @@ import com.integrador.labstock.entity.Item;
 import com.integrador.labstock.entity.Project;
 import com.integrador.labstock.enums.Category;
 import com.integrador.labstock.repository.ProjectRepository;
+import com.integrador.labstock.enums.Role;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -18,6 +19,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // Integracao do ProjectController com banco H2 (inclui o vinculo de itens ao projeto)
 class ProjectControllerTest extends IntegrationTestBase {
+
+    // so professor cria/altera projetos
+    @Override
+    protected Role perfilPadrao() {
+        return Role.TEACHER;
+    }
 
     @Autowired
     private ProjectRepository projectRepository;

@@ -1,6 +1,7 @@
 package com.integrador.labstock.repository;
 
 import com.integrador.labstock.entity.User;
+import com.integrador.labstock.enums.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -24,6 +25,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     // Lista todos os usuarios ativos
     List<User> findByDeletedAtIsNull();
+
+    // Lista os usuarios ativos de uma role (ex: todos os professores)
+    List<User> findByRoleAndDeletedAtIsNull(Role role);
 
     // Verifica se email ja existe (para validar cadastro)
     boolean existsByEmailAndDeletedAtIsNull(String email);

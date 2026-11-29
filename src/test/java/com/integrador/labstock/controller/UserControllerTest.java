@@ -111,7 +111,7 @@ class UserControllerTest extends IntegrationTestBase {
     void cenario9_updateProfileComSucesso() throws Exception {
         User joao = salvarUsuario("Joao", "joao@email.com", Role.STUDENT);
 
-        mockMvc.perform(put("/users/{id}/profile", joao.getId())
+        mockMvc.perform(put("/users/{id}/profile", joao.getId()).with(comoUsuario(joao))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"Joao Silva","email":"joao.silva@email.com"}
@@ -125,7 +125,7 @@ class UserControllerTest extends IntegrationTestBase {
     void cenario10_updateProfileComNomeCurtoDemais() throws Exception {
         User joao = salvarUsuario("Joao", "joao@email.com", Role.STUDENT);
 
-        mockMvc.perform(put("/users/{id}/profile", joao.getId())
+        mockMvc.perform(put("/users/{id}/profile", joao.getId()).with(comoUsuario(joao))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"A"}
@@ -139,7 +139,7 @@ class UserControllerTest extends IntegrationTestBase {
         User joao = salvarUsuario("Joao", "joao@email.com", Role.STUDENT);
         salvarUsuario("Maria", "maria@email.com", Role.TEACHER);
 
-        mockMvc.perform(put("/users/{id}/profile", joao.getId())
+        mockMvc.perform(put("/users/{id}/profile", joao.getId()).with(comoUsuario(joao))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"maria@email.com"}

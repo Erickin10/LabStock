@@ -10,14 +10,22 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
 
+import java.util.Collection;
+import java.util.List;
+
+// Implementa UserDetails: e o "formato de usuario" que o Spring Security entende.
+// Os metodos getAuthorities, getUsername e isEnabled abaixo sao a ponte entre o nosso usuario e o Spring.
 @Entity
 @Table(name = "users")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class User extends BaseEntity {
+public class User extends BaseEntity implements UserDetails {
 
     // @Column(nullable = false) = NOT NULL no banco
     @Column(nullable = false)
@@ -27,6 +35,7 @@ public class User extends BaseEntity {
     @Column(nullable = false, unique = true)
     private String email;
 
+    // Guardada como hash BCrypt, nunca em texto puro
     @Column(nullable = false)
     private String password;
 
@@ -35,4 +44,22 @@ public class User extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role = Role.STUDENT;
+
+    // A role vira a "authority" do Spring, sem prefixo: por isso as regras usam hasAuthority("LAB")
+    @Override
+    public Collection<? extends GrantedAuthority> getAuthorities() {
+        return List.of(new SimpleGrantedAuthority(role.name()));
+    }
+
+    // O login do sistema e o e-mail
+    @Override
+    public String getUsername() {
+        return email;
+    }
+
+    // Usuario excluido (soft delete) nao consegue mais entrar
+    @Override
+    public boolean isEnabled() {
+        return getDeletedAt() == null;
+    }
 }

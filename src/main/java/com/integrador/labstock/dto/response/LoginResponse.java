@@ -15,4 +15,7 @@ public class LoginResponse {
     private String name;
     private String email;
     private String role;
+
+    // Preenchido so no login (no cadastro vai null)
+    private String token;
 }

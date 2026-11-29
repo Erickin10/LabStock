@@ -1,6 +1,5 @@
 package com.integrador.labstock.service;
 
-import com.integrador.labstock.dto.request.LoginRequest;
 import com.integrador.labstock.dto.request.RegisterRequest;
 import com.integrador.labstock.dto.request.UpdateProfileRequest;
 import com.integrador.labstock.dto.request.UpdateRoleRequest;
@@ -18,6 +17,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -39,6 +40,10 @@ class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    // A senha agora e guardada com hash (BCrypt); aqui o encoder e simulado
+    @Mock
+    private PasswordEncoder passwordEncoder;
 
     @InjectMocks
     private UserService userService;
@@ -55,6 +60,7 @@ class UserServiceTest {
         user.setRole(Role.STUDENT);
 
         lenient().when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        lenient().when(passwordEncoder.encode(anyString())).thenAnswer(i -> "hash(" + i.getArgument(0) + ")");
     }
 
     // ===================== register =====================
@@ -72,7 +78,8 @@ class UserServiceTest {
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(captor.capture());
-        assertEquals("senha123", captor.getValue().getPassword());
+        // grava o HASH, nunca a senha digitada
+        assertEquals("hash(senha123)", captor.getValue().getPassword());
     }
 
     @Test
@@ -97,38 +104,21 @@ class UserServiceTest {
         verify(userRepository, never()).save(any());
     }
 
-    // ===================== login =====================
+    // ===================== listTeachers =====================
 
     @Test
-    void cenario4_loginComSucesso() {
-        when(userRepository.findByEmailAndDeletedAtIsNull("joao@email.com")).thenReturn(Optional.of(user));
+    void cenario6a_listTeachersBuscaSoProfessoresAtivos() {
+        User professor = new User();
+        professor.setId(2L);
+        professor.setName("Prof Um");
+        professor.setEmail("prof@email.com");
+        professor.setRole(Role.TEACHER);
+        when(userRepository.findByRoleAndDeletedAtIsNull(Role.TEACHER)).thenReturn(List.of(professor));
 
-        LoginResponse response = userService.login(new LoginRequest("joao@email.com", "123456"));
+        List<UserResponse> responses = userService.listTeachers();
 
-        assertEquals(1L, response.getId());
-        assertEquals("Joao Silva", response.getName());
-        assertEquals("STUDENT", response.getRole());
-    }
-
-    @Test
-    void cenario5_loginComEmailInexistente() {
-        when(userRepository.findByEmailAndDeletedAtIsNull("naoexiste@email.com")).thenReturn(Optional.empty());
-
-        BusinessException erro = assertThrows(BusinessException.class,
-                () -> userService.login(new LoginRequest("naoexiste@email.com", "123456")));
-
-        assertEquals("Email ou senha inválidos", erro.getMessage());
-    }
-
-    @Test
-    void cenario6_loginComSenhaErrada() {
-        when(userRepository.findByEmailAndDeletedAtIsNull("joao@email.com")).thenReturn(Optional.of(user));
-
-        // A mensagem e a mesma do email inexistente, para nao revelar qual dos dois estava errado
-        BusinessException erro = assertThrows(BusinessException.class,
-                () -> userService.login(new LoginRequest("joao@email.com", "senhaErrada")));
-
-        assertEquals("Email ou senha inválidos", erro.getMessage());
+        assertEquals(1, responses.size());
+        assertEquals("Prof Um", responses.get(0).getName());
     }
 
     // ===================== listAll =====================
@@ -243,7 +233,7 @@ class UserServiceTest {
 
         assertEquals("Novo Nome", response.getName());
         assertEquals("novo@email.com", response.getEmail());
-        assertEquals("novaSenha", user.getPassword());
+        assertEquals("hash(novaSenha)", user.getPassword());
         verify(userRepository).save(user);
     }
 

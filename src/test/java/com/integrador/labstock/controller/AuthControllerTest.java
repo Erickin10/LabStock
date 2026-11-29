@@ -12,6 +12,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Integracao do AuthController: requisicao HTTP -> controller -> service -> repository -> H2
 class AuthControllerTest extends IntegrationTestBase {
 
+    // login e cadastro sao publicos: nenhum usuario logado
+    @Override
+    protected Role perfilPadrao() {
+        return null;
+    }
+
     @Test
     void cenario1_registerComSucessoSalvaNoBanco() throws Exception {
         mockMvc.perform(post("/auth/register")
@@ -75,7 +81,8 @@ class AuthControllerTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.name").value("Joao"))
-                .andExpect(jsonPath("$.data.role").value("TEACHER"));
+                .andExpect(jsonPath("$.data.role").value("TEACHER"))
+                .andExpect(jsonPath("$.data.token").isNotEmpty());
     }
 
     @Test

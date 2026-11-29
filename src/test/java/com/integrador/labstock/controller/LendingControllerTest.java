@@ -38,7 +38,7 @@ class LendingControllerTest extends IntegrationTestBase {
 
     // Cria um emprestimo via API e devolve o id dele
     private Long criarEmprestimo(int quantidade) throws Exception {
-        return extrairId(mockMvc.perform(post("/lendings")
+        return extrairId(mockMvc.perform(post("/lendings").with(comoUsuario(aluno))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(pedido(item.getId(), quantidade)))
                 .andExpect(status().isCreated())
@@ -49,7 +49,7 @@ class LendingControllerTest extends IntegrationTestBase {
 
     @Test
     void cenario1_createComSucessoFicaPendente() throws Exception {
-        mockMvc.perform(post("/lendings")
+        mockMvc.perform(post("/lendings").with(comoUsuario(aluno))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(pedido(item.getId(), 5)))
                 .andExpect(status().isCreated())
@@ -73,7 +73,7 @@ class LendingControllerTest extends IntegrationTestBase {
 
     @Test
     void cenario3_createComEstoqueInsuficiente() throws Exception {
-        mockMvc.perform(post("/lendings")
+        mockMvc.perform(post("/lendings").with(comoUsuario(aluno))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(pedido(item.getId(), 11)))
                 .andExpect(status().isBadRequest())
@@ -83,7 +83,7 @@ class LendingControllerTest extends IntegrationTestBase {
 
     @Test
     void cenario4_createComQuantidadeZero() throws Exception {
-        mockMvc.perform(post("/lendings")
+        mockMvc.perform(post("/lendings").with(comoUsuario(aluno))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(pedido(item.getId(), 0)))
                 .andExpect(status().isBadRequest())
@@ -92,7 +92,7 @@ class LendingControllerTest extends IntegrationTestBase {
 
     @Test
     void cenario5_createComItemInexistente() throws Exception {
-        mockMvc.perform(post("/lendings")
+        mockMvc.perform(post("/lendings").with(comoUsuario(aluno))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(pedido(99999L, 1)))
                 .andExpect(status().isNotFound())
@@ -131,7 +131,7 @@ class LendingControllerTest extends IntegrationTestBase {
         mockMvc.perform(put("/lendings/{id}/approve", id)).andExpect(status().isOk());
 
         // Sobraram 2; pedir 3 tem que falhar
-        mockMvc.perform(post("/lendings")
+        mockMvc.perform(post("/lendings").with(comoUsuario(aluno))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(pedido(item.getId(), 3)))
                 .andExpect(status().isBadRequest())
@@ -247,12 +247,14 @@ class LendingControllerTest extends IntegrationTestBase {
     void cenario17_listByStudentRetornaSoOsEmprestimosDoAluno() throws Exception {
         criarEmprestimo(1);
 
-        mockMvc.perform(get("/lendings/my").param("studentId", aluno.getId().toString()))
+        mockMvc.perform(get("/lendings/my").with(comoUsuario(aluno)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].studentName").value("Joao Aluno"));
 
-        mockMvc.perform(get("/lendings/my").param("studentId", "99999"))
+        // Outro aluno (sem emprestimos) nao enxerga o emprestimo do Joao
+        User outroAluno = salvarUsuario("Pedro Aluno", "pedro@email.com", Role.STUDENT);
+        mockMvc.perform(get("/lendings/my").with(comoUsuario(outroAluno)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(0));
     }
