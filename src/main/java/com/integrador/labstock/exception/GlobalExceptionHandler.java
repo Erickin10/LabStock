@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import com.integrador.labstock.dto.response.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -34,6 +35,17 @@ public class GlobalExceptionHandler {
         logger.warn("Erro de negocio: {}", ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.error(ex.getMessage()));
+    }
+
+    // Captura AccessDeniedException lancada DENTRO de um controller/service (ex.: editar o perfil de outro usuario)
+    // e retorna 403 (Forbidden). Sem este handler, o handler generico abaixo transformaria em 500.
+    // (As regras por rota do SecurityConfig nao passam por aqui: o proprio Spring Security responde 403.)
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
+        logger.warn("Acesso negado: {}", ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
                 .body(ApiResponse.error(ex.getMessage()));
     }
 

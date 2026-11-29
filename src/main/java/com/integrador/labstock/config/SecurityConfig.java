@@ -1,69 +1,96 @@
 package com.integrador.labstock.config;
 
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import org.springframework.security.web.SecurityFilterChain;
 
-import java.util.List;
-
-// @Configuration diz ao Spring: "essa classe contem configuracoes do projeto"
-// No Laravel seria como registrar um middleware no Kernel.php
 @Configuration
-// @EnableWebSecurity ativa o modulo de seguranca do Spring
-// Sem isso, as configuracoes abaixo nao teriam efeito
 @EnableWebSecurity
 public class SecurityConfig {
 
-    // @Bean diz ao Spring: "cria esse objeto e gerencia ele pra mim"
-    // No Laravel seria como registrar um middleware no container de servicos
-    // O SecurityFilterChain e a "corrente de filtros" que toda requisicao passa
-    // — equivalente ao pipeline de middlewares do Laravel
+    @Autowired
+    private JwtAuthenticationFilter jwtAuthFilter;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // Desativa CSRF — nao precisamos porque e uma API REST (nao usa formularios HTML)
+                // API REST com token: não usa formulário nem sessão, então não precisa de CSRF
                 .csrf(csrf -> csrf.disable())
 
-                // Ativa o CORS usando a configuracao que definimos abaixo
+                // CORS usando a configuração definida abaixo
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
-                // Configura as permissoes das rotas
-                // Por enquanto libera TUDO — na Fase 7 vamos restringir por role
+                // Sem sessão: cada requisição se identifica pelo token JWT
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+
+                // Permissões por rota e por role (a regra mais específica vem primeiro)
                 .authorizeHttpRequests(auth -> auth
-                        .anyRequest().permitAll()  // ← libera todas as rotas sem autenticacao
-                );
+
+                        // ---------- Públicas (sem token) ----------
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/api/login", "/auth/**").permitAll()
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+
+                        // ---------- Itens: todos veem, só o LAB altera ----------
+                        .requestMatchers(HttpMethod.GET, "/items", "/items/**").authenticated()
+                        .requestMatchers("/items", "/items/**").hasRole("LAB")
+
+                        // ---------- Projetos: todos veem, só o TEACHER altera ----------
+                        .requestMatchers(HttpMethod.GET, "/projects", "/projects/**").authenticated()
+                        .requestMatchers("/projects", "/projects/**").hasRole("TEACHER")
+
+                        // ---------- Empréstimos ----------
+                        .requestMatchers(HttpMethod.GET, "/lendings/my").hasRole("STUDENT")
+                        .requestMatchers(HttpMethod.POST, "/lendings").hasRole("STUDENT")
+                        .requestMatchers("/lendings", "/lendings/**").hasRole("LAB")
+
+                        // ---------- Só o LAB ----------
+                        .requestMatchers("/damaged", "/damaged/**").hasRole("LAB")
+                        .requestMatchers("/purchases", "/purchases/**").hasRole("LAB")
+
+                        // ---------- Usuários ----------
+                        // Qualquer logado edita o próprio perfil e consulta um usuário
+                        .requestMatchers(HttpMethod.PUT, "/users/*/profile").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/users/*").authenticated()
+                        // Listar, mudar role e remover: só o LAB
+                        .requestMatchers("/users", "/users/**").hasRole("LAB")
+
+                        // ---------- Demais rotas (ex.: /countries): basta estar logado ----------
+                        .anyRequest().authenticated()
+                )
+
+                // Sem token ou token inválido -> 401 (o front manda para o login).
+                // Logado sem a role certa -> 403 (padrão do Spring).
+                .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+
+                // O filtro lê o token do header "Authorization: Bearer ..." antes das regras acima
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
-    // Configuracao do CORS — permite que o Angular (porta 4200) acesse o backend (porta 8080)
-    // No Laravel seria o config/cors.php
+    // CORS — permite que o Angular (porta 4200) acesse o backend (porta 8080)
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-
-        // Quais origens podem acessar (o endereco do Angular)
-        // No Laravel: 'allowed_origins' => ['http://localhost:4200']
         config.setAllowedOrigins(List.of("http://localhost:4200"));
-
-        // Quais metodos HTTP sao permitidos
-        // No Laravel: 'allowed_methods' => ['*']
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-
-        // Quais headers o frontend pode enviar
-        // No Laravel: 'allowed_headers' => ['*']
         config.setAllowedHeaders(List.of("*"));
-
-        // Permite envio de cookies/credenciais nas requisicoes
-        // No Laravel: 'supports_credentials' => true
         config.setAllowCredentials(true);
 
-        // Aplica essa configuracao em todas as rotas
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
